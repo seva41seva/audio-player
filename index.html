@@ -227,6 +227,36 @@
   .icon-btn:hover{background:#262d3d}
   .icon-btn svg{width:18px; height:18px; fill:currentColor}
   .icon-btn.danger:hover{border-color:rgba(255,90,90,.6); color:#ff8a8a}
+  .btn-done-active{
+    background:rgba(46,204,113,.16) !important;
+    border-color:rgba(46,204,113,.5) !important;
+    color:#a7f3c6 !important;
+  }
+  .chapter-check-btn{
+    width:34px; height:34px; border-radius:10px; border:1px solid var(--line);
+    background:var(--card2); color:var(--muted); display:grid; place-items:center;
+    font-size:14px; font-weight:800;
+    transition:background .15s ease, border-color .15s ease, color .15s ease;
+  }
+  .chapter-check-btn:hover{border-color:rgba(46,204,113,.6); color:#fff}
+  .chapter-check-btn.done{
+    background:rgba(46,204,113,.18); border-color:rgba(46,204,113,.6); color:#7ef0ae;
+  }
+  .folder-progress{
+    display:flex; gap:10px; align-items:center; margin:0 0 12px;
+  }
+  .folder-progress .fp-bar{
+    flex:1 1 160px; height:8px; background:#2a3040; border-radius:999px; overflow:hidden;
+  }
+  .folder-progress .fp-bar > div{
+    height:100%; width:0%; background:linear-gradient(90deg,#2ecc71,#7ef0ae);
+    transition:width .25s ease;
+  }
+  .folder-progress .fp-text{color:var(--muted); font-size:12.5px; white-space:nowrap}
+  .playlist-item .actions{display:flex; gap:6px; flex:0 0 auto; align-items:center}
+  .playlist-item.completed .num{
+    background:rgba(46,204,113,.16); border-color:rgba(46,204,113,.45); color:#7ef0ae;
+  }
   .help-grid{display:grid; grid-template-columns:1fr 1fr; gap:14px}
   @media (max-width:640px){ .help-grid{grid-template-columns:1fr} .badge{display:none} }
   .help-grid h3{margin:0 0 8px; font-size:15px}
@@ -368,6 +398,7 @@
     .playlist-item{padding:12px 10px}
     .playlist-item .title{font-size:13.5px; white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden}
     .playlist-item .num{width:28px; height:28px; font-size:12px}
+    .chapter-check-btn{width:40px; height:40px}
     .folder-head{gap:8px}
     #folderRefreshBtn, #folderBackBtn{min-height:44px}
     .help-grid{grid-template-columns:1fr; gap:10px}
@@ -437,8 +468,7 @@
     </div>
     <div class="status" id="statusBox" role="status" aria-live="polite"></div>
     <div class="settings-row">
-      <label class="check"><input type="checkbox" id="autoResumeChk" checked> Автопродолжение с места остановки</label>
-      <span class="sep" style="color:var(--muted2); font-size:12.5px">Позиция хранится только в этом браузере (localStorage)</span>
+      <span class="sep" style="color:var(--muted2); font-size:12.5px">Позиция и отметки «Прослушано» хранятся только в этом браузере (localStorage)</span>
     </div>
     <div class="install-row" id="installRow">
       <button class="btn btn-sm btn-primary" type="button" id="installBtn">
@@ -463,6 +493,7 @@
         </div>
       </div>
       <div class="track-actions">
+        <button class="btn btn-sm hidden" id="trackDoneBtn" type="button" title="Отметить этот файл как прослушанный">Отметить прослушанным</button>
         <button class="btn btn-sm" id="downloadBtn" type="button" title="Открыть прямую ссылку (скачивание)">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>
           Скачать
@@ -583,6 +614,11 @@
       <div class="bm-list" id="bmList"><span class="empty">Меток пока нет. Нажмите «Метка», чтобы сохранить момент.</span></div>
     </div>
 
+    <div class="settings-row">
+      <label class="check"><input type="checkbox" id="autoResumeChk" checked> Автопродолжение с места остановки</label>
+      <label class="check"><input type="checkbox" id="autoNextChk" checked> Автопереход к следующему файлу</label>
+    </div>
+
     <!-- referrerpolicy: без него Яндекс отвечает 403 на хостингах (GitHub Pages) -->
     <audio id="audio" preload="metadata" playsinline referrerpolicy="no-referrer"></audio>
   </section>
@@ -601,20 +637,24 @@
       <button class="btn btn-sm" type="button" id="folderRefreshBtn">↻ Обновить</button>
     </div>
     <p class="sub" id="folderPath" style="margin-bottom:10px"></p>
+    <div class="folder-progress hidden" id="folderProgress" aria-hidden="true">
+      <div class="fp-bar"><div id="folderProgressFill"></div></div>
+      <span class="fp-text" id="folderProgressText"></span>
+    </div>
     <div class="status" id="folderStatus" role="status" aria-live="polite"></div>
     <div id="playlistList"></div>
-    <div class="settings-row">
-      <label class="check"><input type="checkbox" id="autoNextChk" checked> Автопереход к следующему файлу</label>
-    </div>
   </section>
 
   <!-- HISTORY -->
   <section class="card" aria-label="История">
     <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap">
       <h2 style="margin:0">Продолжить прослушивание</h2>
-      <button class="btn btn-sm btn-ghost" type="button" id="clearHistoryBtn" style="margin-left:auto">Очистить историю</button>
+      <span class="folder-count" id="historyCount"></span>
+      <span style="flex:1"></span>
+      <button class="btn btn-sm btn-ghost hidden" type="button" id="clearCompletedHistoryBtn">Убрать прослушанные</button>
+      <button class="btn btn-sm btn-ghost" type="button" id="clearHistoryBtn">Очистить историю</button>
     </div>
-    <p class="sub">Здесь хранятся все открытые файлы и точное место остановки. Откройте файл снова — плеер предложит продолжить.</p>
+    <p class="sub">Здесь хранятся все открытые файлы и точное место остановки. Нажмите ▶ — воспроизведение продолжится с того же места. Очистка истории не сбрасывает отметки «Прослушано».</p>
     <div id="historyList"><p class="empty">История пуста. Вставьте ссылку на файл выше.</p></div>
   </section>
 
@@ -640,6 +680,7 @@
           <li>Мини-плеер внизу экрана: название, пауза, ⏮/⏭ — когда основной плеер прокручен выше.</li>
           <li>Кнопка «назад» в подпапке возвращает на уровень выше, а не закрывает плеер.</li>
           <li>Позиция каждого файла сохраняется в памяти телефона — можно закрыть браузер и продолжить позже.</li>
+          <li>Отметка «Прослушано» ставится автоматически в конце файла и видна в списке глав.</li>
         </ul>
       </div>
       <div>
@@ -650,6 +691,7 @@
           <li><b>«Усиление»</b> — предусилитель до 300% для тихих записей. Работает поверх обычной громкости, пики сглаживает лимитер; настройка запоминается. На очень громких записях при 250–300% возможны искажения.</li>
           <li>Автопереход к следующему файлу срабатывает и если браузер не прислал событие окончания (обрыв соединения у конца длинного файла, «залипание» на последней секунде).</li>
           <li>Позиция сохраняется каждые 3 секунды и при закрытии вкладки.</li>
+          <li><b>Отметки «Прослушано»</b>: файл помечается прослушанным в конце, вручную — кнопкой в плеере или галочкой в списке глав. Очистка истории отметки не удаляет.</li>
           <li>Если файл очень большой, первое открытие может занять несколько секунд.</li>
           <li>Никаких паролей и токенов не требуется — только публичная ссылка.</li>
         </ul>
@@ -703,7 +745,6 @@
   const bufferedBar = $("#bufferedBar");
   const seekHandle = $("#seekHandle");
   const curTimeEl = $("#curTime");
-  const durTimeEl = $("#durTime");
   const timeToggleBtn = $("#timeToggleBtn");
   const playBtn = $("#playBtn");
   const playIcon = $("#playIcon");
@@ -741,6 +782,12 @@
   const mpInfo = $("#mpInfo");
   const installRow = $("#installRow");
   const installBtn = $("#installBtn");
+  const trackDoneBtn = $("#trackDoneBtn");
+  const historyCount = $("#historyCount");
+  const clearCompletedHistoryBtn = $("#clearCompletedHistoryBtn");
+  const folderProgress = $("#folderProgress");
+  const folderProgressFill = $("#folderProgressFill");
+  const folderProgressText = $("#folderProgressText");
 
   const LS_TRACKS = "yd-player-tracks-v1";
   const LS_BOOKMARKS = "yd-player-bookmarks-v1";
@@ -768,6 +815,10 @@
   let resumeToastShown = false;
   let loadGuardTimer = null;
   let linkRetried = false;   // прямая ссылка уже обновлялась для текущего трека
+  // После удаления записи из истории пауза не должна возвращать её обратно
+  let skipNextPausedSave = false;
+  let historyShowAll = false;
+  let lastHistoryRenderAt = 0;
   // Предусилитель (Web Audio): элемент → gain → лимитер → выход
   let audioCtx = null, gainNode = null, limiterNode = null, mediaSourceNode = null;
   let boostUnsupported = false;
@@ -783,7 +834,43 @@
   function saveJSON(key, val){
     try{ localStorage.setItem(key, JSON.stringify(val)); }catch(e){}
   }
-  function loadTracks(){ return loadJSON(LS_TRACKS, {}); }
+  // Старые версии помечали прослушанное флагом finished, позиция хранилась в position.
+  // Приводим записи к единому виду при чтении — старые данные не теряются.
+  function normalizeTrackRecord(tr, fallbackUrl){
+    if (!tr || typeof tr !== "object") return null;
+    const completed = typeof tr.completed === "boolean" ? tr.completed : !!tr.finished;
+    const lastPlayedAt = tr.lastPlayedAt !== undefined ? Number(tr.lastPlayedAt || 0) : Number(tr.updatedAt || 0);
+    const historyUpdatedAt = tr.historyUpdatedAt !== undefined ? Number(tr.historyUpdatedAt || 0) : lastPlayedAt;
+    const completedAt = Number(tr.completedAt || (completed ? (tr.updatedAt || 0) : 0));
+    return {
+      url: tr.url || fallbackUrl || "",
+      title: tr.title || "",
+      size: tr.size != null ? tr.size : null,
+      mime: tr.mime || null,
+      duration: typeof tr.duration === "number" ? tr.duration : null,
+      position: typeof tr.position === "number" ? tr.position : 0,
+      completed: completed,
+      completedAt: completedAt,
+      completedBy: tr.completedBy || (completed ? "auto" : null),
+      lastPlayedAt: lastPlayedAt,
+      historyUpdatedAt: historyUpdatedAt,
+      inHistory: tr.inHistory !== false,
+      rate: typeof tr.rate === "number" ? tr.rate : null,
+      folderName: tr.folderName || null,
+      folderUrl: tr.folderUrl || null,
+      filePath: tr.filePath || null,
+      updatedAt: Math.max(lastPlayedAt, historyUpdatedAt, completedAt, Number(tr.updatedAt || 0)),
+    };
+  }
+  function loadTracks(){
+    const raw = loadJSON(LS_TRACKS, {});
+    const out = {};
+    Object.keys(raw || {}).forEach(k => {
+      const norm = normalizeTrackRecord(raw[k], k);
+      if (norm) out[k] = norm;
+    });
+    return out;
+  }
   function saveTracks(t){ saveJSON(LS_TRACKS, t); }
   function loadBookmarks(){ return loadJSON(LS_BOOKMARKS, {}); }
   function saveBookmarks(b){ saveJSON(LS_BOOKMARKS, b); }
@@ -818,6 +905,21 @@
     if (!ts) return "";
     try{ return new Date(ts).toLocaleString("ru-RU", {day:"numeric", month:"short", hour:"2-digit", minute:"2-digit"}); }
     catch(e){ return ""; }
+  }
+  function plural(n, one, few, many){
+    const abs = Math.abs(n) % 100;
+    const n1 = abs % 10;
+    if (abs > 10 && abs < 20) return many;
+    if (n1 > 1 && n1 < 5) return few;
+    if (n1 === 1) return one;
+    return many;
+  }
+  // «Почти конец» — общая проверка и для позиции сохранения, и для автоперехода.
+  // Для коротких файлов доля больше, для длинных — не больше 10 секунд.
+  function isNearTrackEnd(position, duration){
+    if (!isFinite(duration) || duration <= 0 || !isFinite(position)) return false;
+    const margin = duration <= 30 ? Math.max(1.5, duration * 0.1) : Math.min(10, duration * 0.05);
+    return position >= duration - margin;
   }
   function parseTimeInput(str){
     if (!str) return null;
@@ -995,14 +1097,23 @@
     return "Аудиофайл";
   }
   // --- Папки Яндекс Диска ---
+  // Все пути внутри папки приводим к виду "/папка/файл" — иначе ключи треков
+  // и ссылки на файлы не совпадают между собой (плейлист, история, автопереход).
+  function normalizeDiskPath(p){
+    if (!p || p === "/") return "/";
+    let s = String(p).replace(/\\+/g, "/");
+    if (!s.startsWith("/")) s = "/" + s;
+    if (s.length > 1 && s.endsWith("/")) s = s.slice(0, -1);
+    return s;
+  }
   function isFolderFileKey(key){ return !!key && key.includes("|||"); }
   function parseFolderFileKey(key){
     if (!isFolderFileKey(key)) return null;
     const idx = key.indexOf("|||");
-    return {folderUrl: key.slice(0, idx), filePath: key.slice(idx + 3)};
+    return {folderUrl: key.slice(0, idx), filePath: normalizeDiskPath(key.slice(idx + 3))};
   }
   function folderFileKey(folderUrl, filePath){
-    return cleanYandexUrl(folderUrl) + "|||" + filePath;
+    return cleanYandexUrl(folderUrl) + "|||" + normalizeDiskPath(filePath);
   }
   function isAudioFileItem(item){
     if (!item || item.type !== "file") return false;
@@ -1076,7 +1187,10 @@
   function upsertTrack(url, patch){
     const all = loadTracks();
     const prev = all[url] || {};
-    all[url] = Object.assign({}, prev, patch, {url: url, updatedAt: Date.now()});
+    const next = Object.assign({}, prev, patch, {url: url, updatedAt: Date.now()});
+    if (typeof next.completed !== "boolean") next.completed = !!next.finished;
+    delete next.finished;
+    all[url] = next;
     saveTracks(all);
     return all[url];
   }
@@ -1084,20 +1198,83 @@
     if (!currentUrl || currentUrl.startsWith("blob:")) return;
     // Во время загрузки нового трека currentTime ещё 0 — не затираем сохранённую позицию
     if (isLoading) return;
+    // Запись убрали из истории вручную — ближайшая пауза не должна её вернуть
+    if (skipNextPausedSave && audio.paused) return;
+    if (!audio.paused) skipNextPausedSave = false;
     const t = audio.currentTime || 0;
-    const d = isFinite(audio.duration) ? audio.duration : (getTrack(currentUrl)?.duration || null);
-    // Не сохраняем позицию в самом начале/конце как «продолжение»
-    const finished = d && t > d - 10;
-    upsertTrack(currentUrl, {
+    const prev = getTrack(currentUrl);
+    const d = isFinite(audio.duration) ? audio.duration : (prev?.duration || null);
+    const nearEnd = isNearTrackEnd(t, d);
+    const now = Date.now();
+    const patch = {
       title: currentTitle,
       size: currentSize,
       mime: currentMime,
       duration: d,
-      position: finished ? 0 : t,
-      finished: !!finished,
+      position: nearEnd ? 0 : t,
+      lastPlayedAt: now,
+      historyUpdatedAt: now,
+      inHistory: true,
       rate: audio.playbackRate,
+      folderUrl: currentFolder ? currentFolder.folderUrl : (prev && prev.folderUrl) || null,
+      folderName: currentFolderName,
+    };
+    if (nearEnd){
+      patch.completed = true;
+      patch.completedAt = now;
+      patch.completedBy = "auto";
+    }
+    upsertTrack(currentUrl, patch);
+    updatePlayerDoneButton();
+    // История не требует перерисовки каждые 3 секунды — обновляем при паузе и раз в 15 сек
+    if (audio.paused || now - lastHistoryRenderAt > 15000){
+      lastHistoryRenderAt = now;
+      renderHistory();
+    }
+  }
+
+  // Отметки «Прослушано»
+  function updatePlayerDoneButton(){
+    if (!trackDoneBtn) return;
+    if (!currentUrl || currentUrl.startsWith("blob:")){
+      trackDoneBtn.classList.add("hidden");
+      return;
+    }
+    trackDoneBtn.classList.remove("hidden");
+    const tr = getTrack(currentUrl);
+    const isDone = !!(tr && tr.completed);
+    trackDoneBtn.classList.toggle("btn-done-active", isDone);
+    trackDoneBtn.textContent = isDone ? "✓ Прослушано" : "Отметить прослушанным";
+  }
+  function markCurrentCompleted(by){
+    if (!currentUrl || currentUrl.startsWith("blob:")) return;
+    const now = Date.now();
+    upsertTrack(currentUrl, {
+      position: 0,
+      completed: true,
+      completedAt: now,
+      completedBy: by || "auto",
+      lastPlayedAt: now,
+      historyUpdatedAt: now,
+      inHistory: true,
     });
+    updatePlayerDoneButton();
+  }
+  function setTrackCompleted(key, completed, meta){
+    if (!key) return;
+    const prev = getTrack(key);
+    const now = Date.now();
+    const patch = Object.assign({}, meta || {}, {
+      completed: !!completed,
+      completedAt: now,
+      completedBy: "manual",
+      inHistory: prev ? prev.inHistory : false,
+    });
+    upsertTrack(key, patch);
+    updatePlayerDoneButton();
     renderHistory();
+    renderPlaylist();
+    toast(completed ? "Отмечено как прослушанное ✓" : "Отметка «Прослушано» снята");
   }
 
   // ---------- Yandex resolve ----------
@@ -1126,19 +1303,39 @@
     return {href: dj.href, meta: meta};
   }
 
+  // Кэш прямых ссылок: ключ трека → {href, at}. Живёт в памяти вкладки.
+  const hrefCache = new Map();
+  const HREF_TTL = 20 * 60 * 1000;
+  function getCachedHref(key){
+    const c = hrefCache.get(key);
+    if (c && Date.now() - c.at < HREF_TTL) return c.href;
+    if (c) hrefCache.delete(key);
+    return null;
+  }
+  function setCachedHref(key, href){
+    if (!key || !href) return;
+    hrefCache.set(key, {href: href, at: Date.now()});
+  }
+
   // Прямая ссылка на файл внутри публичной папки
   async function resolveFolderFile(folderUrl, filePath){
     const cleanFolder = cleanYandexUrl(folderUrl);
+    const normPath = normalizeDiskPath(filePath);
+    const key = folderFileKey(cleanFolder, normPath);
+    const cached = getCachedHref(key);
+    if (cached) return {href: cached};
     const dlApi = "https://cloud-api.yandex.net/v1/disk/public/resources/download?public_key=" +
-      encodeURIComponent(cleanFolder) + "&path=" + encodeURIComponent(filePath);
+      encodeURIComponent(cleanFolder) + "&path=" + encodeURIComponent(normPath);
     const dj = await fetchJsonWithFallback(dlApi);
     if (!dj || !dj.href) throw new Error("Яндекс не вернул прямую ссылку для файла в папке.");
+    setCachedHref(key, dj.href);
     return {href: dj.href};
   }
 
   // Список содержимого папки (с пагинацией)
   async function listFolder(folderUrl, path){
     const cleanFolder = cleanYandexUrl(folderUrl);
+    const normPath = normalizeDiskPath(path || "/");
     const limit = 100;
     let allItems = [];
     let offset = 0;
@@ -1149,7 +1346,7 @@
     for (let guard = 0; guard < 20; guard++){
       let api = "https://cloud-api.yandex.net/v1/disk/public/resources?public_key=" +
         encodeURIComponent(cleanFolder) + "&limit=" + limit + "&offset=" + offset;
-      if (path && path !== "/") api += "&path=" + encodeURIComponent(path);
+      if (normPath && normPath !== "/") api += "&path=" + encodeURIComponent(normPath);
       const j = await fetchJsonWithFallback(api);
       if (!j || j.type !== "dir"){
         throw new Error("Это не папка или доступ закрыт.");
@@ -1277,6 +1474,7 @@
       // могли успеть записать 0 поверх.
       const prev = getTrack(norm);
       const savedPos = prev?.position || 0;
+      skipNextPausedSave = false;
 
       currentUrl = norm;
       currentHref = href;
@@ -1288,15 +1486,22 @@
       resumeApplied = false;
 
       // Сохранить/обновить запись в истории (позицию не трогаем, если уже была)
+      const now = Date.now();
       upsertTrack(norm, {
         title: title, size: size, mime: mime,
         duration: prev?.duration || null,
         position: savedPos,
-        finished: prev?.finished || false,
+        completed: !!prev?.completed,
+        completedAt: prev?.completedAt || 0,
+        completedBy: prev?.completedBy || null,
+        lastPlayedAt: now,
+        historyUpdatedAt: now,
+        inHistory: true,
         folderName: folderNameForTrack,
         folderUrl: folderUrlForTrack,
         filePath: filePathForTrack,
       });
+      updatePlayerDoneButton();
 
       settings.lastUrl = norm; saveSettings(settings);
       // Для одиночного файла с Диска — тоже обновляем адресную строку
@@ -1354,11 +1559,11 @@
     const parts = [];
     if (currentFolderName) parts.push("📁 " + currentFolderName);
     if (currentSize) parts.push(formatSize(currentSize));
-    if (currentMime) parts.push(currentMime);
     if (isFinite(audio.duration) && audio.duration > 0) parts.push("длительность " + formatTime(audio.duration));
     const prev = currentUrl ? getTrack(currentUrl) : null;
-    if (prev && prev.position > 5) parts.push("остановка на " + formatTime(prev.position));
-    trackMeta.textContent = parts.join(" · ") || (currentUrl || "");
+    if (prev && prev.completed) parts.push("прослушан ✓");
+    else if (prev && prev.position > 5) parts.push("остановка на " + formatTime(prev.position));
+    trackMeta.textContent = parts.join(" · ") || "";
   }
 
   // ---------- папки / плейлист ----------
@@ -1375,6 +1580,13 @@
   function folderDirItems(){
     if (!currentFolder || !Array.isArray(currentFolder.items)) return [];
     return currentFolder.items.filter(it => it && it.type === "dir").slice().sort(naturalSort);
+  }
+  // Полный путь файла внутри папки: path из API, а при его отсутствии — из имени
+  function itemPath(item){
+    if (!item) return "/";
+    if (item.path) return normalizeDiskPath(item.path);
+    const cp = (currentFolder && currentFolder.currentPath) || "/";
+    return normalizeDiskPath((cp === "/" ? "" : cp) + "/" + (item.name || ""));
   }
   function persistFolder(){
     if (currentFolder && currentFolder.folderUrl){
@@ -1434,16 +1646,22 @@
   // Восстановить контекст папки для файла, открытого, например, из истории
   async function ensureFolderContext(folderUrl, filePath, folderName){
     const clean = cleanYandexUrl(folderUrl);
-    if (currentFolder && currentFolder.folderUrl === clean && Array.isArray(currentFolder.items) && currentFolder.items.length){
+    const bPath = parentPath(normalizeDiskPath(filePath || "/"));
+    // Сравниваем и путь: иначе для файла из другой подпапки показывался чужой список глав
+    if (currentFolder && currentFolder.folderUrl === clean &&
+        normalizeDiskPath(currentFolder.currentPath || "/") === bPath &&
+        Array.isArray(currentFolder.items) && currentFolder.items.length){
       renderPlaylist();
       return;
     }
     const saved = loadFolderState();
-    if (saved && saved.folderUrl === clean && Array.isArray(saved.items) && saved.items.length){
+    if (saved && saved.folderUrl === clean &&
+        normalizeDiskPath(saved.currentPath || "/") === bPath &&
+        Array.isArray(saved.items) && saved.items.length){
       currentFolder = {
         folderUrl: saved.folderUrl,
         folderName: saved.folderName || folderName || "Папка",
-        currentPath: saved.currentPath || parentPath(filePath || "/"),
+        currentPath: bPath,
         items: saved.items,
       };
       renderPlaylist();
@@ -1453,15 +1671,16 @@
     currentFolder = {
       folderUrl: clean,
       folderName: folderName || "Папка",
-      currentPath: parentPath(filePath || "/"),
+      currentPath: bPath,
       items: [],
     };
     renderPlaylist();
     folderStatusLoading("Загружаем список файлов из папки…");
     try{
-      const res = await listFolder(clean, currentFolder.currentPath);
+      const res = await listFolder(clean, bPath);
       // Если пользователь уже переключился на другую папку/файл — не затираем
-      if (!currentFolder || currentFolder.folderUrl !== clean) return;
+      if (!currentFolder || currentFolder.folderUrl !== clean ||
+          normalizeDiskPath(currentFolder.currentPath || "/") !== bPath) return;
       currentFolder.folderName = res.name || currentFolder.folderName;
       currentFolder.items = res.items || [];
       persistFolder();
@@ -1477,14 +1696,15 @@
     if (!currentFolder){
       folderCard.classList.add("hidden");
       playlistList.innerHTML = "";
+      if (folderProgress) folderProgress.classList.add("hidden");
       return;
     }
     folderCard.classList.remove("hidden");
     const audios = folderAudioItems();
     const dirs = folderDirItems();
     folderTitle.textContent = "📁 " + (currentFolder.folderName || "Папка");
-    folderCount.textContent = audios.length ? (audios.length + " аудио") : "нет аудио";
-    const cp = currentFolder.currentPath || "/";
+    folderCount.textContent = audios.length ? (audios.length + " " + plural(audios.length, "файл", "файла", "файлов")) : "нет файлов";
+    const cp = normalizeDiskPath(currentFolder.currentPath || "/");
     folderPath.textContent = cp !== "/" ? ("Путь: " + cp) : "Корень папки";
     folderBackBtn.classList.toggle("hidden", cp === "/");
     playlistList.innerHTML = "";
@@ -1495,13 +1715,25 @@
       el.setAttribute("role", "button");
       el.innerHTML = '<div class="num">📁</div><div class="info"><div class="title"></div><div class="meta">Подпапка — нажмите, чтобы открыть</div></div>';
       el.querySelector(".title").textContent = dir.name || "Подпапка";
-      el.addEventListener("click", () => openFolder(currentFolder.folderUrl, dir.path || ("/" + dir.name)));
+      const dirPath = normalizeDiskPath(dir.path || ((cp === "/" ? "" : cp) + "/" + (dir.name || "")));
+      el.addEventListener("click", () => openFolder(currentFolder.folderUrl, dirPath));
       playlistList.appendChild(el);
     });
 
     if (!audios.length && !dirs.length){
       playlistList.innerHTML = '<p class="empty">Здесь пока нет аудиофайлов.</p>';
       return;
+    }
+    // Прогресс по главам текущей папки: сколько уже прослушано
+    const doneCount = audios.reduce((acc, a) => {
+      const tr = getTrack(folderFileKey(currentFolder.folderUrl, itemPath(a)));
+      return acc + (tr && tr.completed ? 1 : 0);
+    }, 0);
+    const donePct = Math.round((doneCount / audios.length) * 100);
+    if (folderProgress){
+      folderProgress.classList.toggle("hidden", !doneCount);
+      folderProgressFill.style.width = donePct + "%";
+      folderProgressText.textContent = "Прослушано " + doneCount + " из " + audios.length + " (" + donePct + "%)";
     }
     if (!audios.length){
       const p = document.createElement("p");
@@ -1511,24 +1743,44 @@
       return;
     }
     audios.forEach((item, idx) => {
-      const key = folderFileKey(currentFolder.folderUrl, item.path || ("/" + item.name));
+      const fp = itemPath(item);
+      const key = folderFileKey(currentFolder.folderUrl, fp);
       const savedTrack = getTrack(key);
+      const isDone = !!(savedTrack && savedTrack.completed);
       const el = document.createElement("div");
-      el.className = "playlist-item" + (key === currentUrl ? " current" : "");
+      el.className = "playlist-item" + (key === currentUrl ? " current" : "") + (isDone ? " completed" : "");
       el.setAttribute("role", "button");
       const metaParts = [];
       if (item.size) metaParts.push(formatSize(item.size));
       if (savedTrack && savedTrack.duration) metaParts.push(formatTime(savedTrack.duration));
-      if (savedTrack && savedTrack.position > 5 && savedTrack.duration) metaParts.push("остановка " + formatTime(savedTrack.position));
-      if (savedTrack && savedTrack.finished) metaParts.push("прослушан ✓");
-      el.innerHTML = '<div class="num">' + (idx + 1) + '</div>' +
+      if (!isDone && savedTrack && savedTrack.position > 5 && savedTrack.duration) metaParts.push("остановка " + formatTime(savedTrack.position));
+      if (isDone) metaParts.push("прослушан ✓");
+      el.innerHTML = '<div class="num">' + (isDone ? "✓" : (idx + 1)) + '</div>' +
         '<div class="info"><div class="title"></div><div class="meta"></div><div class="mini-progress"><div></div></div></div>' +
-        '<div class="actions"><button class="icon-btn" type="button" title="Слушать"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button></div>';
+        '<div class="actions">' +
+          '<button class="chapter-check-btn' + (isDone ? " done" : "") + '" type="button" title="' + (isDone ? "Снять отметку «Прослушано»" : "Отметить как прослушанное") + '" aria-label="' + (isDone ? "Снять отметку «Прослушано»" : "Отметить как прослушанное") + '">✓</button>' +
+          '<button class="icon-btn" type="button" title="Слушать"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>' +
+        '</div>';
       el.querySelector(".title").textContent = item.name || ("Файл " + (idx + 1));
       el.querySelector(".title").title = item.name || "";
       el.querySelector(".meta").textContent = metaParts.join(" · ") || "Аудиофайл";
-      const pct = (savedTrack && savedTrack.duration && savedTrack.position) ? Math.min(100, (savedTrack.position / savedTrack.duration) * 100) : 0;
+      const pct = isDone
+        ? 100
+        : ((savedTrack && savedTrack.duration && savedTrack.position)
+            ? Math.min(100, (savedTrack.position / savedTrack.duration) * 100)
+            : 0);
       el.querySelector(".mini-progress > div").style.width = pct + "%";
+      el.querySelector(".chapter-check-btn").addEventListener("click", (e) => {
+        e.stopPropagation();
+        setTrackCompleted(key, !isDone, {
+          title: item.name,
+          size: item.size,
+          mime: item.mime_type,
+          folderUrl: currentFolder.folderUrl,
+          folderName: currentFolder.folderName,
+          filePath: fp,
+        });
+      });
       const playItem = () => openPlaylistItem(item);
       el.addEventListener("click", playItem);
       playlistList.appendChild(el);
@@ -1538,7 +1790,7 @@
 
   function openPlaylistItem(item){
     if (!currentFolder || !item) return;
-    const key = folderFileKey(currentFolder.folderUrl, item.path || ("/" + item.name));
+    const key = folderFileKey(currentFolder.folderUrl, itemPath(item));
     openTrack(key, {
       autoplay: true,
       title: item.name,
@@ -1551,7 +1803,7 @@
   function currentPlaylistIndex(){
     if (!currentFolder || !currentUrl) return -1;
     const audios = folderAudioItems();
-    return audios.findIndex(it => folderFileKey(currentFolder.folderUrl, it.path || ("/" + it.name)) === currentUrl);
+    return audios.findIndex(it => folderFileKey(currentFolder.folderUrl, itemPath(it)) === currentUrl);
   }
   function hasPrevTrack(){ return currentPlaylistIndex() > 0; }
   function hasNextTrack(){
@@ -1668,6 +1920,7 @@
   });
   audio.addEventListener("progress", updateBuffered);
   audio.addEventListener("play", () => {
+    skipNextPausedSave = false;
     playIcon.classList.add("hidden"); pauseIcon.classList.remove("hidden");
     document.title = "▶ " + currentTitle;
     // Если воспроизведение началось до завершения перемотки — повторяем попытку
@@ -1707,6 +1960,8 @@
     if (document.visibilityState === "visible"){
       const d = audio.duration;
       if (isFinite(d) && d > 0 && (d - (audio.currentTime || 0)) < TAIL_SEC) maybeAdvanceFromTail("visible-tail");
+      // Экран был выключен — таймеры в фоне замирают, автопереход мог застрять
+      if (advancing && audio.paused && canAutoAdvance()) resumePendingAdvance();
     }
   });
   document.addEventListener("visibilitychange", () => {
@@ -1715,11 +1970,13 @@
       if (!audio.paused) requestWakeLock();
       updateMini();
       updateMediaSessionState();
+    } else if (document.visibilityState === "hidden"){
+      savePosition();
     }
   });
   audio.addEventListener("ended", () => {
     if (currentUrl && !currentUrl.startsWith("blob:")){
-      upsertTrack(currentUrl, {position: 0, finished: true});
+      markCurrentCompleted("auto");
       renderHistory();
       renderPlaylist();
     }
@@ -1735,6 +1992,25 @@
   // Поэтому переход запускается из трёх независимых мест и с повторами.
   let advancing = false;
   let lastAdvanceAt = 0;
+  let advanceTarget = null;
+  let advanceAttempts = 0;
+  let advanceStartedAt = 0;
+  let advanceCooldownUntil = 0;
+  let advanceCheckTimer = null;
+
+  // Один таймер проверки на переход: повторный запуск не плодит «висящие» проверки
+  function scheduleAdvanceCheck(delay){
+    if (advanceCheckTimer){ clearTimeout(advanceCheckTimer); advanceCheckTimer = null; }
+    advanceCheckTimer = setTimeout(() => { advanceCheckTimer = null; checkAdvanceResult(); }, delay);
+  }
+  // Экран был выключен — таймеры в фоне замирают, переход мог застрять. Повторяем запуск.
+  function resumePendingAdvance(){
+    if (!advancing || !advanceTarget) return false;
+    if (!audio.paused && audio.currentTime > 0){ advancing = false; advanceAttempts = 0; return true; }
+    openAdvanceTarget(true);
+    scheduleAdvanceCheck(6000);
+    return true;
+  }
 
   function folderForAdvance(){
     if (currentFolder) return currentFolder;
@@ -1763,11 +2039,7 @@
 
   // Переход выполняется СРАЗУ, без setTimeout: в фоновой вкладке таймеры
   // засыпают на десятки секунд, и именно это выглядело как «замирание».
-  let advanceTarget = null;     // {key, item} — куда именно переходим
-  let advanceAttempts = 0;
-  let advanceStartedAt = 0;
-  let advanceCooldownUntil = 0; // после серии неудач не пытаемся автоматически
-
+  // (advanceTarget/advanceAttempts/advanceStartedAt/advanceCooldownUntil объявлены выше.)
   function openAdvanceTarget(autoplay){
     if (!advanceTarget) return;
     const it = advanceTarget.item;
@@ -1793,7 +2065,7 @@
     try{ hrefCache.clear(); }catch(e){}
     if (!advanceTarget) return;
     openAdvanceTarget(true);
-    setTimeout(checkAdvanceResult, 6000);
+    scheduleAdvanceCheck(6000);
   }
 
   function checkAdvanceResult(){
@@ -1813,8 +2085,9 @@
     const now = Date.now();
     // Включение вручную (кнопка ⏭) игнорирует паузу после серии неудач
     if (reason !== "manual" && now < advanceCooldownUntil) return false;
-    // «зависший» переход самовосстанавливается через минуту
-    if (advancing && now - advanceStartedAt < 60000) return true;
+    // «зависший» переход самовосстанавливается через 10 секунд, а не через минуту:
+    // иначе один сбой блокировал автопереход надолго
+    if (advancing && now - advanceStartedAt < 10000) return true;
     if (advancing) advancing = false;
     if (now - lastAdvanceAt < 1200) return true; // защита от двойного срабатывания
 
@@ -1828,7 +2101,7 @@
     advanceStartedAt = now;
     lastAdvanceAt = now;
     advanceTarget = {
-      key: folderFileKey(currentFolder.folderUrl, item.path || ("/" + item.name)),
+      key: folderFileKey(currentFolder.folderUrl, itemPath(item)),
       item: item,
     };
 
@@ -1839,7 +2112,7 @@
       advancing = false;
       return false;
     }
-    setTimeout(checkAdvanceResult, 6000);
+    scheduleAdvanceCheck(6000);
     return true;
   }
 
@@ -1856,7 +2129,7 @@
     if (d - ct > TAIL_SEC) return false;
     if (!canAutoAdvance()) return false;
     if (currentUrl && !currentUrl.startsWith("blob:")){
-      upsertTrack(currentUrl, {position: 0, finished: true});
+      markCurrentCompleted("auto");
       renderHistory();
       renderPlaylist();
     }
@@ -1887,8 +2160,6 @@
   }, 1000);
 
   // Предзагрузка ссылки следующего файла: к моменту окончания она уже готова
-  const hrefCache = new Map();   // ключ трека → {href, at}
-  const HREF_TTL = 20 * 60 * 1000;
   let prefetchedKey = null;
   function prefetchNextHref(){
     if (settings.autoNext === false) return;
@@ -1897,21 +2168,12 @@
     const audios = folderAudioItems();
     if (idx < 0 || idx >= audios.length - 1) return;
     const nxt = audios[idx + 1];
-    const path = nxt.path || ("/" + nxt.name);
+    const path = itemPath(nxt);
     const key = folderFileKey(currentFolder.folderUrl, path);
-    const cached = hrefCache.get(key);
-    if (cached && Date.now() - cached.at < HREF_TTL) return;
-    if (prefetchedKey === key) return;
+    if (getCachedHref(key) || prefetchedKey === key) return;
     prefetchedKey = key;
-    resolveFolderFile(currentFolder.folderUrl, path)
-      .then((r) => { if (r && r.href) hrefCache.set(key, {href: r.href, at: Date.now()}); })
-      .catch(() => {});
-  }
-  function getCachedHref(key){
-    const c = hrefCache.get(key);
-    if (c && Date.now() - c.at < HREF_TTL) return c.href;
-    if (c) hrefCache.delete(key);
-    return null;
+    // resolveFolderFile сам кладёт ссылку в кэш
+    resolveFolderFile(currentFolder.folderUrl, path).catch(() => {});
   }
   // Если play() отклонили (политика автозапуска на телефоне) — показываем баннер
   // и включаем воспроизведение по первому же касанию
@@ -1960,10 +2222,15 @@
     if (!currentUrl || currentUrl.startsWith("blob:")) return false;
     linkRetried = true;
     const pos = audio.currentTime || 0;
+    // Состояние «играло ли» нужно снять ДО audio.load(): после него элемент уже на паузе
+    const wasPlaying = !audio.paused;
     try{
       let href = null;
       if (isFolderFileKey(currentUrl)){
         const p = parseFolderFileKey(currentUrl);
+        // ссылка устарела — выбрасываем её из кэша по каноническому ключу
+        hrefCache.delete(folderFileKey(p.folderUrl, p.filePath));
+        hrefCache.delete(currentUrl);
         const r = await resolveFolderFile(p.folderUrl, p.filePath);
         href = r.href;
       } else if (isYandexLink(currentUrl)){
@@ -1980,7 +2247,6 @@
       loadGuardTimer = setTimeout(() => { isLoading = false; }, 30000);
       audio.src = href;
       audio.load();
-      const wasPlaying = !audio.paused;
       if (wasPlaying) audio.play().catch(() => {});
       toast("Обновили ссылку на файл, продолжаем");
       return true;
@@ -2002,7 +2268,7 @@
     const ct = audio.currentTime || 0;
     if (isFinite(dur) && dur > 0 && (dur - ct) < 20){
       if (currentUrl && !currentUrl.startsWith("blob:")){
-        upsertTrack(currentUrl, {position: 0, finished: true});
+        markCurrentCompleted("auto");
         renderHistory(); renderPlaylist();
       }
       lastAdvanceAt = 0;
@@ -2015,6 +2281,7 @@
   });
   audio.addEventListener("waiting", () => { /* можно показать спиннер, но не обязательно */ });
   audio.addEventListener("seeked", () => {
+    skipNextPausedSave = false;
     updateTimeUI();
     // Перемотка при продолжении завершена — снимаем защиту и сохраняем позицию
     if (isLoading && resumeTarget != null && Math.abs((audio.currentTime || 0) - resumeTarget) < 3){
@@ -2036,19 +2303,15 @@
     const t = audio.currentTime || 0;
     const d = audio.duration;
     curTimeEl.textContent = formatTime(t);
-    const setDur = (txt) => {
-      if (durTimeEl) durTimeEl.textContent = txt;
-      timeToggleBtn.textContent = txt;
-    };
     if (isFinite(d) && d > 0){
-      setDur(showRemaining ? ("−" + formatTime(d - t)) : formatTime(d));
+      timeToggleBtn.textContent = showRemaining ? ("−" + formatTime(d - t)) : formatTime(d);
       const pct = Math.min(100, Math.max(0, (t / d) * 100));
       playedBar.style.width = pct + "%";
       seekHandle.style.left = pct + "%";
       seekBar.setAttribute("aria-valuenow", String(Math.round(pct)));
       seekBar.setAttribute("aria-valuetext", formatTime(t) + " из " + formatTime(d));
     } else {
-      setDur("…");
+      timeToggleBtn.textContent = "…";
     }
   }
 
@@ -2081,7 +2344,9 @@
     });
   });
   function seekBy(delta){
-    if (!isFinite(audio.duration) && !audio.currentTime) return;
+    // Раньше проверка требовала уже известной длительности и не давала
+    // перемотать вперёд сразу после открытия трека
+    if (!currentHref) return;
     // Если продолжение ещё ждёт применения, считаем от сохранённой позиции, а не от 0
     let base = audio.currentTime || 0;
     if (isLoading && resumeTarget != null && base < 5) base = resumeTarget;
@@ -2235,9 +2500,28 @@
 
   $("#restartBtn").addEventListener("click", () => {
     cancelResume();
+    skipNextPausedSave = false;
     try{ audio.currentTime = 0; }catch(e){}
-    if (currentUrl && !currentUrl.startsWith("blob:")) upsertTrack(currentUrl, {position: 0, finished: false});
+    if (currentUrl && !currentUrl.startsWith("blob:")){
+      const now = Date.now();
+      upsertTrack(currentUrl, {position: 0, lastPlayedAt: now, historyUpdatedAt: now, inHistory: true});
+    }
     renderHistory();
+    renderPlaylist();
+  });
+
+  trackDoneBtn.addEventListener("click", () => {
+    if (!currentUrl) return;
+    const prev = getTrack(currentUrl);
+    const parsed = parseFolderFileKey(currentUrl);
+    setTrackCompleted(currentUrl, !(prev && prev.completed), {
+      title: currentTitle,
+      size: currentSize,
+      mime: currentMime,
+      folderUrl: currentFolder ? currentFolder.folderUrl : (prev && prev.folderUrl) || null,
+      folderName: currentFolderName,
+      filePath: parsed ? parsed.filePath : null,
+    });
   });
 
   $("#resumeYesBtn").addEventListener("click", () => {
@@ -2249,10 +2533,15 @@
   });
   $("#resumeNoBtn").addEventListener("click", () => {
     cancelResume();
+    skipNextPausedSave = false;
     try{ audio.currentTime = 0; }catch(e){}
-    if (currentUrl && !currentUrl.startsWith("blob:")) upsertTrack(currentUrl, {position: 0, finished: false});
+    if (currentUrl && !currentUrl.startsWith("blob:")){
+      const now = Date.now();
+      upsertTrack(currentUrl, {position: 0, lastPlayedAt: now, historyUpdatedAt: now, inHistory: true});
+    }
     resumeBanner.classList.remove("show");
     renderHistory();
+    renderPlaylist();
   });
 
   $("#downloadBtn").addEventListener("click", () => {
@@ -2321,7 +2610,8 @@
   }
   function setBookmarks(url, list){
     const all = loadBookmarks();
-    all[url] = list;
+    if (list && list.length) all[url] = list;
+    else delete all[url];
     saveBookmarks(all);
   }
   $("#bookmarkBtn").addEventListener("click", () => {
@@ -2360,27 +2650,124 @@
   }
 
   // ---------- history ----------
+  // Удаление из истории — «мягкое»: позиция сбрасывается, запись уходит из списка,
+  // но отметка «Прослушано» сохраняется (как в новой версии приложения).
+  function deleteHistoryItem(url){
+    if (!url) return;
+    const cur = loadTracks();
+    const existing = cur[url];
+    const now = Date.now();
+    if (existing){
+      cur[url] = Object.assign({}, existing, {
+        position: 0,
+        inHistory: false,
+        lastPlayedAt: 0,
+        historyUpdatedAt: now,
+        updatedAt: Math.max(now, existing.completedAt || 0),
+      });
+    }
+    if (url === currentUrl && audio.paused) skipNextPausedSave = true;
+    if (settings.lastUrl === url){ settings.lastUrl = null; saveSettings(settings); }
+    saveTracks(cur);
+    setBookmarks(url, []);
+    renderHistory();
+    renderPlaylist();
+    toast(existing && existing.completed ? "Удалено из истории (отметка «Прослушано» сохранена)" : "Удалено из истории");
+  }
+
+  function clearCompletedHistory(){
+    const cur = loadTracks();
+    const now = Date.now();
+    let cleared = 0;
+    Object.keys(cur).forEach(k => {
+      const tr = cur[k];
+      if (tr && tr.completed && tr.inHistory !== false){
+        cleared++;
+        cur[k] = Object.assign({}, tr, {
+          position: 0,
+          inHistory: false,
+          lastPlayedAt: 0,
+          historyUpdatedAt: now,
+          updatedAt: Math.max(now, tr.completedAt || 0),
+        });
+        if (k === currentUrl && audio.paused) skipNextPausedSave = true;
+      }
+    });
+    if (!cleared){ toast("В истории нет прослушанных файлов"); return; }
+    saveTracks(cur);
+    renderHistory();
+    renderPlaylist();
+    toast("Убрано из истории: " + cleared + " (отметки «Прослушано» сохранены)");
+  }
+
+  function clearAllHistory(){
+    if (!confirm("Очистить историю воспроизведения и сохранённые позиции? Отметки «Прослушано» сохранятся.")) return;
+    skipNextPausedSave = true;
+    historyShowAll = false;
+    if (settings.lastUrl){ settings.lastUrl = null; saveSettings(settings); }
+    cancelResume();
+    const now = Date.now();
+    const cur = loadTracks();
+    const nextTracks = {};
+    Object.keys(cur).forEach(k => {
+      const tr = cur[k];
+      if (tr && tr.completed){
+        nextTracks[k] = Object.assign({}, tr, {
+          position: 0,
+          inHistory: false,
+          lastPlayedAt: 0,
+          historyUpdatedAt: now,
+          updatedAt: Math.max(now, tr.completedAt || 0),
+        });
+      }
+    });
+    saveTracks(nextTracks);
+    saveBookmarks({});
+    renderHistory();
+    renderPlaylist();
+    toast("История очищена (отметки «Прослушано» сохранены)");
+  }
+
   function renderHistory(){
     const all = loadTracks();
-    const items = Object.values(all).sort((a,b) => (b.updatedAt||0) - (a.updatedAt||0));
+    const items = Object.values(all)
+      .filter(it => it && it.url && !it.url.startsWith("blob:") && it.inHistory !== false && (it.lastPlayedAt > 0 || it.position > 0))
+      .sort((a,b) => (b.lastPlayedAt || b.updatedAt || 0) - (a.lastPlayedAt || a.updatedAt || 0));
+
+    const completedInHistoryCount = items.filter(it => it.completed).length;
+    if (historyCount){
+      historyCount.textContent = items.length ? (items.length + " " + plural(items.length, "запись", "записи", "записей")) : "";
+      historyCount.classList.toggle("hidden", !items.length);
+    }
+    if (clearCompletedHistoryBtn){
+      clearCompletedHistoryBtn.classList.toggle("hidden", completedInHistoryCount === 0);
+      if (completedInHistoryCount > 0){
+        clearCompletedHistoryBtn.textContent = "Убрать прослушанные (" + completedInHistoryCount + ")";
+      }
+    }
+
     if (!items.length){
-      historyList.innerHTML = '<p class="empty">История пуста. Вставьте ссылку на файл выше.</p>';
+      historyShowAll = false;
+      historyList.innerHTML = '<p class="empty">История прослушивания пуста. Откройте файл или папку с Яндекс Диска — плеер запомнит место остановки.</p>';
       return;
     }
     historyList.innerHTML = "";
-    items.forEach(item => {
+    const HISTORY_LIMIT = 15;
+    const visibleItems = historyShowAll ? items : items.slice(0, HISTORY_LIMIT);
+    visibleItems.forEach(item => {
+      const isDone = !!item.completed;
       const div = document.createElement("div");
       div.className = "history-item" + (item.url === currentUrl ? " current" : "");
-      const pct = (item.duration && item.position) ? Math.min(100, (item.position / item.duration) * 100) : 0;
-      const isBlob = item.url && item.url.startsWith("blob:");
+      const pct = isDone
+        ? 100
+        : ((item.duration && item.position) ? Math.min(100, (item.position / item.duration) * 100) : 0);
       const metaParts = [];
       if (item.folderName) metaParts.push("📁 " + item.folderName);
       if (item.size) metaParts.push(formatSize(item.size));
       if (item.duration) metaParts.push(formatTime(item.duration));
-      if (item.position > 5 && item.duration) metaParts.push("остановка " + formatTime(item.position));
-      if (item.finished) metaParts.push("прослушан ✓");
-      if (item.updatedAt) metaParts.push(formatDate(item.updatedAt));
-      if (isBlob) metaParts.push("локальный файл (только в этой сессии)");
+      if (!isDone && item.position > 5 && item.duration) metaParts.push("остановка " + formatTime(item.position));
+      if (isDone) metaParts.push("прослушан ✓");
+      if (item.lastPlayedAt || item.updatedAt) metaParts.push(formatDate(item.lastPlayedAt || item.updatedAt));
 
       const info = document.createElement("div");
       info.className = "info";
@@ -2399,11 +2786,12 @@
       actions.className = "actions";
 
       const play = document.createElement("button");
-      play.className = "icon-btn"; play.type = "button"; play.title = item.position > 5 ? "Продолжить с " + formatTime(item.position) : "Слушать";
+      play.className = "icon-btn"; play.type = "button";
+      play.title = item.position > 5 ? "Продолжить с " + formatTime(item.position) : "Слушать";
       play.innerHTML = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
       play.addEventListener("click", () => {
-        if (isBlob){ toast("Локальный файл доступен только в текущей сессии. Откройте его заново.", true); return; }
         openTrack(item.url, {
+          autoplay: true,
           title: item.title,
           size: item.size,
           mime: item.mime,
@@ -2415,33 +2803,39 @@
       restart.className = "icon-btn"; restart.type = "button"; restart.title = "Сбросить позицию";
       restart.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 6h2v12H6V6zm3.5 6l8.5 6V6l-8.5 6z"/></svg>';
       restart.addEventListener("click", () => {
-        upsertTrack(item.url, {position: 0, finished: false});
+        const now = Date.now();
+        upsertTrack(item.url, {position: 0, lastPlayedAt: now, historyUpdatedAt: now, inHistory: true});
         if (item.url === currentUrl){ try{ audio.currentTime = 0; }catch(e){} }
         renderHistory();
+        renderPlaylist();
         toast("Позиция сброшена");
       });
 
       const del = document.createElement("button");
       del.className = "icon-btn danger"; del.type = "button"; del.title = "Удалить из истории";
       del.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-1V2h-4v2H10V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/></svg>';
-      del.addEventListener("click", () => {
-        const cur = loadTracks(); delete cur[item.url]; saveTracks(cur);
-        const bms = loadBookmarks(); delete bms[item.url]; saveBookmarks(bms);
-        renderHistory();
-        toast("Удалено из истории");
-      });
+      del.addEventListener("click", () => deleteHistoryItem(item.url));
 
       actions.appendChild(play); actions.appendChild(restart); actions.appendChild(del);
       div.appendChild(info); div.appendChild(actions);
       historyList.appendChild(div);
     });
+
+    if (items.length > HISTORY_LIMIT){
+      const moreBtn = document.createElement("button");
+      moreBtn.type = "button";
+      moreBtn.className = "btn btn-sm btn-ghost";
+      moreBtn.style.marginTop = "10px";
+      moreBtn.textContent = historyShowAll ? "Свернуть список" : ("Показать все (" + items.length + ")");
+      moreBtn.addEventListener("click", () => {
+        historyShowAll = !historyShowAll;
+        renderHistory();
+      });
+      historyList.appendChild(moreBtn);
+    }
   }
-  $("#clearHistoryBtn").addEventListener("click", () => {
-    if (!confirm("Очистить всю историю и позиции?")) return;
-    saveTracks({}); saveBookmarks({});
-    renderHistory();
-    toast("История очищена");
-  });
+  $("#clearHistoryBtn").addEventListener("click", clearAllHistory);
+  if (clearCompletedHistoryBtn) clearCompletedHistoryBtn.addEventListener("click", clearCompletedHistory);
 
   // ---------- form / file ----------
   addForm.addEventListener("submit", (e) => {
@@ -2698,7 +3092,9 @@
   document.addEventListener("keydown", (e) => {
     const tag = (e.target.tagName || "").toLowerCase();
     if (tag === "input" || tag === "textarea" || tag === "select" || e.target.isContentEditable) return;
-    if (e.key === " " || e.key.toLowerCase() === "k"){ e.preventDefault(); togglePlay(); }
+    if (e.key === " " || e.key.toLowerCase() === "k"){
+      if (currentHref){ e.preventDefault(); togglePlay(); }
+    }
     else if (e.key.toLowerCase() === "j"){ e.preventDefault(); seekBy(e.shiftKey ? -30 : -10); }
     else if (e.key.toLowerCase() === "l"){ e.preventDefault(); seekBy(e.shiftKey ? 30 : 10); }
     else if (e.key === "ArrowLeft"){ e.preventDefault(); seekBy(-10); }
@@ -2721,6 +3117,7 @@
 
   // ---------- init ----------
   renderHistory();
+  updatePlayerDoneButton();
   updateTimeUI();
   initMediaSession();
   updateMediaSessionState();
